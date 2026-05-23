@@ -1,0 +1,488 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>우주 영단어 타자 게임</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+        body {
+            background-color: #050510;
+            color: white;
+            font-family: 'Malgun Gothic', sans-serif;
+            overflow: hidden;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+        }
+        #game-container {
+            position: relative;
+            width: 800px;
+            height: 600px;
+            background: radial-gradient(circle, #111122 0%, #050510 100%);
+            border: 2px solid #333;
+            overflow: hidden;
+        }
+        /* 우주 별 효과 */
+        .star {
+            position: absolute;
+            background-color: white;
+            border-radius: 50%;
+            opacity: 0.6;
+        }
+        /* 시작 및 게임오버 화면 */
+        .overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(5, 5, 16, 0.85);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 10;
+        }
+        h1 {
+            font-size: 3rem;
+            margin-bottom: 20px;
+            text-shadow: 0 0 10px #fff;
+        }
+        button {
+            padding: 12px 30px;
+            font-size: 1.5rem;
+            background-color: transparent;
+            color: white;
+            border: 2px solid white;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+        button:hover {
+            background-color: white;
+            color: black;
+            box-shadow: 0 0 15px white;
+        }
+        /* 상단 UI (점수, 목숨, 속도) */
+        #ui-layer {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            right: 20px;
+            display: flex;
+            justify-content: space-between;
+            font-size: 1.2rem;
+            z-index: 5;
+            pointer-events: none;
+        }
+        /* 미행성체 단어 스타일 */
+        .asteroid {
+            position: absolute;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            border-radius: 50%;
+            background: radial-gradient(circle, #444455 0%, #222233 100%);
+            border: 2px solid #555566;
+            box-shadow: inset 0 0 10px rgba(0,0,0,0.8), 0 0 8px rgba(255,255,255,0.1);
+            color: #e0e0ff;
+            font-weight: bold;
+            font-size: 1rem;
+            white-space: nowrap;
+            user-select: none;
+            transform: translate(-50%, -50%);
+        }
+        /* 총알 스타일 */
+        .bullet {
+            position: absolute;
+            width: 4px;
+            height: 15px;
+            background-color: white;
+            box-shadow: 0 0 8px white;
+            transform: translateX(-50%);
+        }
+        /* 하단 벽 */
+        #bottom-wall {
+            position: absolute;
+            bottom: 60px;
+            left: 0;
+            width: 100%;
+            height: 4px;
+            background-color: white;
+            box-shadow: 0 0 10px white;
+        }
+        /* 입력 영역 container */
+        #input-container {
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            width: 100%;
+            height: 60px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            background-color: #0a0a18;
+        }
+        #word-input {
+            width: 300px;
+            padding: 8px 15px;
+            font-size: 1.2rem;
+            background-color: #111122;
+            border: 1px solid #444;
+            color: white;
+            text-align: center;
+            outline: none;
+            border-radius: 4px;
+        }
+        #word-input:focus {
+            border-color: white;
+            box-shadow: 0 0 5px rgba(255,255,255,0.5);
+        }
+        /* 폭발 파티클 */
+        .particle {
+            position: absolute;
+            background-color: #aaa;
+            border-radius: 50%;
+            pointer-events: none;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="game-container">
+        <!-- 배경 별들 -->
+        <div id="stars-container"></div>
+
+        <!-- UI 레이어 -->
+        <div id="ui-layer">
+            <div id="score-display">SCORE: 0</div>
+            <div id="speed-display">SPEED: 1.0x</div>
+            <div id="life-display">LIVES: ❤️ ❤️ ❤️</div>
+        </div>
+
+        <!-- 게임 요소들이 들어갈 공간 -->
+        <div id="game-area"></div>
+
+        <!-- 하단 흰색 벽 -->
+        <div id="bottom-wall"></div>
+
+        <!-- 입력창 -->
+        <div id="input-container">
+            <input type="text" id="word-input" placeholder="여기에 단어 입력..." disabled autocomplete="off">
+        </div>
+
+        <!-- 시작 화면 -->
+        <div id="start-screen" class="overlay">
+            <h1>COSMIC TYPER</h1>
+            <p style="margin-bottom: 20px; color: #aaa;">고1~고3 필수 영단어 우주 방어 게임</p>
+            <button id="start-btn">PLAY GAME</button>
+        </div>
+
+        <!-- 게임 오버 화면 -->
+        <div id="gameover-screen" class="overlay" style="display: none;">
+            <h1 style="color: #ff4444; text-shadow: 0 0 10px #ff4444;">GAME OVER</h1>
+            <p id="final-score" style="font-size: 1.5rem; margin-bottom: 20px;"></p>
+            <button id="restart-btn">TRY AGAIN</button>
+        </div>
+    </div>
+
+    <script>
+        // 고1~고3 수준 단어 데이터셋 (샘플)
+        const wordList = [
+            "analyze", "approach", "assume", "concept", "context", "derive", "environment", "establish", "estimate", "evidence",
+            "financial", "identify", "income", "indicate", "individual", "interpret", "involve", "issue", "labor", "legal",
+            "major", "occur", "percent", "period", "policy", "principle", "proceed", "process", "require", "research",
+            "respond", "source", "specific", "structure", "theory", "achieve", "acquire", "administrate", "affect", "appropriate",
+            "aspect", "assist", "category", "chapter", "commission", "community", "complex", "compute", "conclude", "conduct",
+            "consequent", "construct", "consume", "credit", "culture", "design", "distinct", "element", "equate", "evaluate"
+        ];
+
+        // 게임 설정 및 상태 변수
+        const container = document.getElementById('game-container');
+        const gameArea = document.getElementById('game-area');
+        const wordInput = document.getElementById('word-input');
+        const startScreen = document.getElementById('start-screen');
+        const gameoverScreen = document.getElementById('gameover-screen');
+        
+        let score = 0;
+        let lives = 3;
+        let baseSpeed = 0.8; // 시작 속도
+        let speedMultiplier = 1.0; // 15초마다 증가할 배율
+        let isPlaying = false;
+        
+        let asteroids = [];
+        let bullets = [];
+        let particles = [];
+        
+        let spawnTimer = null;
+        let speedTimer = null;
+        let animationFrameId = null;
+
+        const wallY = 540; // 하단 벽의 Y 좌표 (600px - 60px)
+
+        // 1. 우주 배경 별 생성
+        function createStars() {
+            const starsContainer = document.getElementById('stars-container');
+            for (let i = 0; i < 50; i++) {
+                const star = document.createElement('div');
+                star.className = 'star';
+                star.style.width = Math.random() * 3 + 'px';
+                star.style.height = star.style.width;
+                star.style.left = Math.random() * 800 + 'px';
+                star.style.top = Math.random() * 600 + 'px';
+                starsContainer.appendChild(star);
+            }
+        }
+        createStars();
+
+        // 2. 이벤트 리스너 등록
+        document.getElementById('start-btn').addEventListener('click', startGame);
+        document.getElementById('restart-btn').addEventListener('click', startGame);
+        wordInput.addEventListener('input', checkInput);
+
+        // 3. 게임 시작 함수
+        function startGame() {
+            startScreen.style.display = 'none';
+            gameoverScreen.style.display = 'none';
+            gameArea.innerHTML = '';
+            wordInput.value = '';
+            wordInput.disabled = false;
+            wordInput.focus();
+
+            // 상태 초기화
+            score = 0;
+            lives = 3;
+            baseSpeed = 0.8;
+            speedMultiplier = 1.0;
+            asteroids = [];
+            bullets = [];
+            particles = [];
+            isPlaying = true;
+
+            updateUI();
+
+            // 타이머 작동 (1.8초마다 단어 생성)
+            spawnTimer = setInterval(spawnAsteroid, 1800);
+            
+            // 15초마다 속도 증가 속성 (1초 동안 지속이라는 개념을 속도가 누적 증가하는 방식으로 자연스럽게 구현)
+            speedTimer = setInterval(() => {
+                if(isPlaying) {
+                    speedMultiplier += 0.2; // 속도 배율 증가
+                    updateUI();
+                }
+            }, 15000);
+
+            // 단어 첫 생성
+            spawnAsteroid();
+
+            // 애니메이션 루프 시작
+            if (animationFrameId) cancelAnimationFrame(animationFrameId);
+            animationFrameId = requestAnimationFrame(updateGame);
+        }
+
+        // 4. 미행성체(영단어) 생성
+        function spawnAsteroid() {
+            if (!isPlaying) return;
+
+            const word = wordList[Math.floor(Math.random() * wordList.length)];
+            const size = Math.max(70, word.length * 10 + 20); // 글자 길이에 맞춰 크기 조절
+            
+            const asteroidEl = document.createElement('div');
+            asteroidEl.className = 'asteroid';
+            asteroidEl.style.width = size + 'px';
+            asteroidEl.style.height = size + 'px';
+            asteroidEl.innerText = word;
+
+            // X축 위치 랜덤 설정 (벽에 걸치지 않게 패딩 제공)
+            const minX = size / 2 + 20;
+            const maxX = 800 - (size / 2) - 20;
+            const x = Math.random() * (maxX - minX) + minX;
+            const y = -size / 2; // 화면 바로 위에서 등장
+
+            gameArea.appendChild(asteroidEl);
+
+            asteroids.push({
+                element: asteroidEl,
+                word: word,
+                x: x,
+                y: y,
+                size: size,
+                speed: (Math.random() * 0.4 + 0.8) // 개별 미행성체 약간의 속도 편차
+            });
+        }
+
+        // 5. 인풋 확인 및 총알 발사
+        function checkInput() {
+            const currentInput = wordInput.value.trim();
+            
+            // 입력한 단어와 일치하는 가장 아래에 있는 미행성체 찾기
+            let targetIndex = -1;
+            let lowestY = -1;
+
+            for (let i = 0; i < asteroids.length; i++) {
+                if (asteroids[i].word === currentInput && asteroids[i].y > lowestY) {
+                    lowestY = asteroids[i].y;
+                    targetIndex = i;
+                }
+            }
+
+            // 매칭 성공 시 흰색 직사각형 총알 발사
+            if (targetIndex !== -1) {
+                const target = asteroids[targetIndex];
+                
+                // 총알 생성 (입력창 위, 타겟의 X 좌표를 향해 발사)
+                const bulletEl = document.createElement('div');
+                bulletEl.className = 'bullet';
+                gameArea.appendChild(bulletEl);
+
+                bullets.push({
+                    element: bulletEl,
+                    x: target.x,
+                    y: wallY,
+                    target: target,
+                    speed: 15 // 총알 속도
+                });
+
+                // 입력창 비우기
+                wordInput.value = '';
+            }
+        }
+
+        // 6. 폭발 효과 생성
+        function createExplosion(x, y) {
+            for (let i = 0; i < 15; i++) {
+                const particleEl = document.createElement('div');
+                particleEl.className = 'particle';
+                
+                const size = Math.random() * 4 + 2;
+                particleEl.style.width = size + 'px';
+                particleEl.style.height = size + 'px';
+                
+                gameArea.appendChild(particleEl);
+
+                const angle = Math.random() * Math.PI * 2;
+                const speed = Math.random() * 3 + 2;
+
+                particles.push({
+                    element: particleEl,
+                    x: x,
+                    y: y,
+                    vx: Math.cos(angle) * speed,
+                    vy: Math.sin(angle) * speed,
+                    alpha: 1
+                });
+            }
+        }
+
+        // 7. 메인 게임 루프 업데이트
+        function updateGame() {
+            if (!isPlaying) return;
+
+            // 7-1. 미행성체 이동 및 벽 충돌 검사
+            for (let i = asteroids.length - 1; i >= 0; i--) {
+                const ast = asteroids[i];
+                ast.y += ast.speed * baseSpeed * speedMultiplier;
+                
+                // 렌더링 반영
+                ast.element.style.left = ast.x + 'px';
+                ast.element.style.top = ast.y + 'px';
+
+                // 미행성체의 아래쪽 가장자리가 하단 벽(wallY)에 닿았을 때
+                if (ast.y + (ast.size / 2) >= wallY) {
+                    lives--;
+                    updateUI();
+                    
+                    // 화면에서 제거
+                    ast.element.remove();
+                    asteroids.splice(i, 1);
+
+                    if (lives <= 0) {
+                        gameOver();
+                        return;
+                    }
+                }
+            }
+
+            // 7-2. 총알 이동 및 충돌 검사
+            for (let i = bullets.length - 1; i >= 0; i--) {
+                const b = bullets[i];
+                b.y -= b.speed;
+                
+                b.element.style.left = b.x + 'px';
+                b.element.style.top = b.y + 'px';
+
+                // 목표 타겟과의 충돌 판단 또는 화면 이탈 방지
+                // 타겟이 이미 파괴되었을 수 있으므로 예외 처리
+                if (!asteroids.includes(b.target)) {
+                    // 타겟이 이미 없어졌다면 총알 제거
+                    b.element.remove();
+                    bullets.splice(i, 1);
+                    continue;
+                }
+
+                // 총알이 미행성체 중심 근처에 도달 시 폭발
+                if (b.y <= b.target.y + (b.target.size / 4)) {
+                    createExplosion(b.target.x, b.target.y);
+                    score += 10;
+                    updateUI();
+
+                    // 요소 제거
+                    b.target.element.remove();
+                    asteroids.splice(asteroids.indexOf(b.target), 1);
+                    
+                    b.element.remove();
+                    bullets.splice(i, 1);
+                }
+            }
+
+            // 7-3. 폭발 파티클 업데이트
+            for (let i = particles.length - 1; i >= 0; i--) {
+                const p = particles[i];
+                p.x += p.vx;
+                p.y += p.vy;
+                p.alpha -= 0.02;
+
+                p.element.style.left = p.x + 'px';
+                p.element.style.top = p.y + 'px';
+                p.element.style.opacity = p.alpha;
+
+                if (p.alpha <= 0) {
+                    p.element.remove();
+                    particles.splice(i, 1);
+                }
+            }
+
+            animationFrameId = requestAnimationFrame(updateGame);
+        }
+
+        // 8. UI 업데이트
+        function updateUI() {
+            document.getElementById('score-display').innerText = `SCORE: ${score}`;
+            document.getElementById('speed-display').innerText = `SPEED: ${speedMultiplier.toFixed(1)}x`;
+            
+            let heartStr = '';
+            for(let i=0; i<3; i++) {
+                heartStr += i < lives ? '❤️ ' : '🖤 ';
+            }
+            document.getElementById('life-display').innerText = `LIVES: ${heartStr}`;
+        }
+
+        // 9. 게임 오버
+        function gameOver() {
+            isPlaying = false;
+            wordInput.disabled = true;
+            clearInterval(spawnTimer);
+            clearInterval(speedTimer);
+            cancelAnimationFrame(animationFrameId);
+
+            document.getElementById('final-score').innerText = `최종 점수: ${score}점`;
+            gameoverScreen.style.display = 'flex';
+        }
+    </script>
+</body>
+</html>
